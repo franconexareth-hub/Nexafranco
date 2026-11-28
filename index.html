@@ -1,0 +1,2228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Para Mariana - Viaje por el Universo 3D</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 45%, #040d24 0%, #020612 52%, #000000 100%);
+      overflow: hidden;
+      touch-action: none;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #eaf6ff;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Notificación inferior para tocar cada figura */
+    .touch-prompt {
+      position: fixed;
+      bottom: 34px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+      width: 90%;
+      max-width: 340px;
+    }
+    .touch-prompt.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .prompt-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 14px 22px;
+      border-radius: 999px;
+      border: 1px solid rgba(102, 220, 255, 0.65);
+      background: rgba(5, 16, 42, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #f0f9ff;
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(31, 133, 255, 0.45), inset 0 0 12px rgba(102, 220, 255, 0.25);
+      animation: pulseGlow 2s infinite ease-in-out;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+    .prompt-btn:active {
+      transform: scale(0.96);
+    }
+    .prompt-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #66dcff;
+      box-shadow: 0 0 10px #66dcff, 0 0 18px #1f85ff;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% {
+        box-shadow: 0 0 18px rgba(31, 133, 255, 0.42), inset 0 0 10px rgba(102, 220, 255, 0.2);
+      }
+      50% {
+        box-shadow: 0 0 30px rgba(102, 220, 255, 0.75), inset 0 0 16px rgba(102, 220, 255, 0.4);
+      }
+    }
+
+    /* Botón de opción "Jugar en el espacio" al terminar la transición */
+    .play-space-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 24;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+    .play-space-wrap.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .play-space-btn {
+      padding: 16px 30px;
+      border-radius: 999px;
+      border: 1px solid rgba(102, 220, 255, 0.8);
+      background: linear-gradient(135deg, rgba(14, 72, 214, 0.9), rgba(44, 152, 255, 0.92));
+      color: #ffffff;
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+      box-shadow: 0 0 28px rgba(31, 133, 255, 0.65), inset 0 0 14px rgba(255, 255, 255, 0.25);
+      animation: pulseGlow 2s infinite ease-in-out;
+      transition: transform 0.2s ease;
+    }
+    .play-space-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* HUD ligero del viaje en el tiempo y del minijuego de la nave */
+    .hud-banner {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      padding: 10px 20px;
+      border-radius: 999px;
+      border: 1px solid rgba(102, 220, 255, 0.55);
+      background: rgba(4, 14, 38, 0.76);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      font-size: 0.92rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      color: #e6f6ff;
+      box-shadow: 0 0 20px rgba(31, 133, 255, 0.35);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+      white-space: nowrap;
+    }
+    .hud-banner.visible {
+      opacity: 1;
+    }
+
+    /* Capa del minijuego con imágenes (asteroides + ovnis alienígenas + nave pixelada) */
+    .ship-game-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 22;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    .ship-game-layer.active {
+      opacity: 1;
+    }
+
+    .game-sprite {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      user-select: none;
+      -webkit-user-drag: none;
+      pointer-events: none;
+    }
+
+    .player-ship-img {
+      width: 68px;
+      height: 68px;
+      object-fit: contain;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      filter: drop-shadow(0 0 12px rgba(102, 220, 255, 0.8));
+      transition: transform 0.08s ease-out;
+    }
+
+    .enemy-img {
+      width: 60px;
+      height: 60px;
+      object-fit: contain;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      filter: drop-shadow(0 0 9px rgba(80, 175, 255, 0.55));
+    }
+
+    .ship-controls {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 26;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 90%;
+      max-width: 360px;
+      gap: 24px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    .ship-controls.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .dir-btn {
+      flex: 1;
+      height: 60px;
+      border-radius: 20px;
+      border: 1px solid rgba(102, 220, 255, 0.65);
+      background: rgba(6, 20, 52, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #f0f9ff;
+      font-size: 1.7rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 20px rgba(31, 133, 255, 0.35), inset 0 0 12px rgba(102, 220, 255, 0.2);
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+    }
+    .dir-btn:active,
+    .dir-btn.pressed {
+      transform: scale(0.93);
+      background: rgba(25, 92, 225, 0.85);
+      box-shadow: 0 0 28px rgba(102, 220, 255, 0.75);
+    }
+
+    /* Ventana modal central al entrar en cada figura o en el FINAL */
+    .story-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(1, 5, 16, 0.56);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.55s ease;
+    }
+    .story-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .story-card {
+      width: 100%;
+      max-width: 415px;
+      max-height: 86vh;
+      overflow-y: auto;
+      background: linear-gradient(165deg, rgba(8, 22, 56, 0.9) 0%, rgba(3, 10, 28, 0.95) 100%);
+      border: 1px solid rgba(102, 220, 255, 0.5);
+      border-radius: 24px;
+      padding: 22px 20px 20px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.78), 0 0 34px rgba(31, 133, 255, 0.38);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      transform: scale(0.72);
+      opacity: 0;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+    }
+    .story-overlay.open .story-card {
+      transform: scale(1);
+      opacity: 1;
+    }
+
+    .card-badge {
+      display: none;
+      padding: 5px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: #8be6ff;
+      background: rgba(31, 133, 255, 0.22);
+      border: 1px solid rgba(102, 220, 255, 0.55);
+      text-transform: uppercase;
+    }
+    .card-badge.show {
+      display: inline-block;
+    }
+
+    .card-image-wrap {
+      width: 100%;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(102, 220, 255, 0.35);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      background: rgba(4, 13, 36, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card-image-wrap.hidden {
+      display: none;
+    }
+    .card-image-wrap img {
+      width: 100%;
+      max-height: 270px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .card-text {
+      font-size: 0.96rem;
+      line-height: 1.64;
+      color: #eaf6ff;
+      text-align: center;
+      font-weight: 400;
+      padding: 0 4px;
+    }
+    .card-text:empty {
+      display: none;
+    }
+
+    .close-stage-btn {
+      margin-top: 4px;
+      width: 100%;
+      padding: 13px 20px;
+      border-radius: 999px;
+      border: 1px solid rgba(102, 220, 255, 0.65);
+      background: linear-gradient(90deg, rgba(16, 76, 214, 0.85), rgba(37, 137, 255, 0.85));
+      color: #ffffff;
+      font-size: 0.98rem;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      box-shadow: 0 4px 18px rgba(31, 133, 255, 0.45);
+      transition: transform 0.2s ease, filter 0.2s ease;
+    }
+    .close-stage-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Botón de música en la carpeta universo (cancion1.mp3) */
+    .music-toggle {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 25;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(102, 220, 255, 0.4);
+      background: rgba(4, 13, 36, 0.68);
+      backdrop-filter: blur(8px);
+      color: #cfeaff;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <!-- Canción en la misma carpeta universo: cancion1.mp3 -->
+  <audio id="bgMusic" src="cancion1.mp3" loop preload="auto"></audio>
+  <button id="musicBtn" class="music-toggle">Música: Off</button>
+
+  <!-- Indicador superior de viaje en el tiempo o tiempo del juego (15s) -->
+  <div id="hudBanner" class="hud-banner">Viajando en el tiempo...</div>
+
+  <!-- Botón de opción tras culminar la transición -->
+  <div id="playSpaceWrap" class="play-space-wrap">
+    <button id="playSpaceBtn" class="play-space-btn">Jugar en el espacio</button>
+  </div>
+
+  <!-- Capa visual del minijuego: asteroides + ovnis alienígenas + nave pixelada -->
+  <div id="shipGameLayer" class="ship-game-layer">
+    <img id="playerShipImg" class="game-sprite player-ship-img" src="nave-pixel.png" alt="Navecita espacial" />
+  </div>
+
+  <!-- Botones de dirección Izquierda y Derecha -->
+  <div id="shipControls" class="ship-controls">
+    <button id="btnLeft" class="dir-btn" aria-label="Mover a la izquierda">←</button>
+    <button id="btnRight" class="dir-btn" aria-label="Mover a la derecha">→</button>
+  </div>
+
+  <!-- Notificación inferior para tocar la figura actual -->
+  <div id="touchPrompt" class="touch-prompt">
+    <button id="promptBtn" class="prompt-btn">
+      <span class="prompt-dot"></span>
+      <span id="promptLabel">Tocar el corazón</span>
+    </button>
+  </div>
+
+  <!-- Ventana modal central con imagen y texto (o mensaje FINAL) -->
+  <div id="storyOverlay" class="story-overlay">
+    <div class="story-card">
+      <span id="cardBadge" class="card-badge">FINAL</span>
+      <div id="cardImageWrap" class="card-image-wrap">
+        <img id="cardImage" src="imagen1.jpg" alt="Recuerdo especial" />
+      </div>
+      <p id="cardText" class="card-text"></p>
+      <button id="closeStageBtn" class="close-stage-btn">Cerrar el corazón</button>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // ========================================================
+    // CONFIGURACIÓN DE LAS 4 ETAPAS, IMÁGENES, TEXTOS Y FINAL
+    // ========================================================
+    const STAGES = [
+      {
+        id: 'heart',
+        promptText: 'Tocar el corazón',
+        imageBase: 'imagen1',
+        text: 'Sabes, me veo como Kyotaro Ichikawa y Anna Yamada... Una chica muy linda que se fijó en cómo era él, un chico tímido y todo raro. Ella se enamoró de él porque vio algo que nadie pudo ver, y ese chico poco a poco se fue abriendo con ella y sacó una versión de él muy bonita y que puede ser él como es con la persona que ama y quiere entregar todo para ella 🥹💙.',
+        closeText: 'Cerrar el corazón'
+      },
+      {
+        id: 'butterfly',
+        promptText: 'Tocar la mariposa',
+        imageBase: 'imagen2',
+        text: 'Tu amor es como el vuelo de una Morpho en medio de la selva; un destello azul tan intenso e inesperado que detiene el tiempo y hace que todo lo demás pierda color💙.',
+        closeText: 'Cerrar mariposa'
+      },
+      {
+        id: 'lily',
+        promptText: 'Tocar la flor',
+        imageBase: 'imagen3',
+        text: 'Eres ese lirio azul que brota en el jardin de mi alma, tiñendo mi mundo de la misma paz infinita que guarda el océano en su interior 💙',
+        closeText: 'Cerrar flor'
+      },
+      {
+        id: 'mariana',
+        promptText: 'Tocar la constelación',
+        imageBase: 'imagen4',
+        text: 'Cuando me pregunten ¿Quién es Mariana? Yo responderé orgullosamente: Mariana es mi novia. Es mi cielo, es mi vida, es mi razón de amar y la persona que tiene mi corazón. Para mí, Mariana es todo: todo el sentimiento y el amor que tengo dentro de mí, la razón que me da para amar y la emoción que llevo con el pasar de tantos momentos de amor, alegría y pasión. Realmente ella lo es todo🥺💙.',
+        closeText: 'Continuar viaje'
+      }
+    ];
+
+    const FINAL_MESSAGE =
+      'No lo olvides nunca, siempre estaré para ti Te lo prometo mientras yo esté en vida siempre habrá una persona que te amará con euforia y apasionado siempre mi amor pero siempre pero siempre siempre hasta que el universo se acabe te seguiré amando 🥹💙';
+
+    let mode = 'stage';
+    let currentStage = 0;
+    let stageEnteredAt = 0;
+    let isZoomedIn = false;
+    let promptShown = false;
+
+    let warpStartTime = 0;
+    const SPACE_WARP_DURATION = 2.6;
+    const TIME_WARP_DURATION = 3.2;
+
+    let gameStartTime = 0;
+    const GAME_DURATION = 15.0;
+
+    const touchPrompt = document.getElementById('touchPrompt');
+    const promptBtn = document.getElementById('promptBtn');
+    const promptLabel = document.getElementById('promptLabel');
+    const hudBanner = document.getElementById('hudBanner');
+    const playSpaceWrap = document.getElementById('playSpaceWrap');
+    const playSpaceBtn = document.getElementById('playSpaceBtn');
+    const shipGameLayer = document.getElementById('shipGameLayer');
+    const playerShipImg = document.getElementById('playerShipImg');
+    const shipControls = document.getElementById('shipControls');
+    const btnLeft = document.getElementById('btnLeft');
+    const btnRight = document.getElementById('btnRight');
+    const storyOverlay = document.getElementById('storyOverlay');
+    const cardBadge = document.getElementById('cardBadge');
+    const cardImageWrap = document.getElementById('cardImageWrap');
+    const cardImage = document.getElementById('cardImage');
+    const cardText = document.getElementById('cardText');
+    const closeStageBtn = document.getElementById('closeStageBtn');
+
+    function loadSmartImage(imgEl, basePath, fallbackDataUrl = '') {
+      const cleanBase = basePath.replace(/^img\//, '');
+      const candidates = [
+        `${cleanBase}.jpg`,
+        `${cleanBase}.png`,
+        `${cleanBase}.webp`,
+        `${cleanBase}.jpeg`,
+        `♥ ${cleanBase}.jpg`,
+        `img/${cleanBase}.jpg`,
+        `img/${cleanBase}.png`,
+        `img/${cleanBase}.webp`
+      ];
+      let idx = 0;
+      imgEl.onerror = () => {
+        idx++;
+        if (idx < candidates.length) {
+          imgEl.src = candidates[idx];
+        } else if (fallbackDataUrl) {
+          imgEl.onerror = null;
+          imgEl.src = fallbackDataUrl;
+        }
+      };
+      imgEl.src = candidates[0];
+    }
+
+    function createFallbackShipDataUrl() {
+      const c = document.createElement('canvas');
+      c.width = 16;
+      c.height = 16;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#8be6ff';
+      ctx.fillRect(7, 1, 2, 4);
+      ctx.fillRect(6, 5, 4, 5);
+      ctx.fillRect(3, 8, 10, 3);
+      ctx.fillRect(2, 10, 2, 3);
+      ctx.fillRect(12, 10, 2, 3);
+      ctx.fillStyle = '#ff85d8';
+      ctx.fillRect(6, 11, 4, 3);
+      return c.toDataURL();
+    }
+
+    function createFallbackAsteroidDataUrl() {
+      const c = document.createElement('canvas');
+      c.width = 16;
+      c.height = 16;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#5c7ec7';
+      ctx.fillRect(4, 2, 8, 12);
+      ctx.fillRect(2, 4, 12, 8);
+      ctx.fillStyle = '#8cb4ff';
+      ctx.fillRect(4, 3, 5, 3);
+      ctx.fillStyle = '#38528a';
+      ctx.fillRect(9, 9, 3, 3);
+      return c.toDataURL();
+    }
+
+    function createFallbackAlienDataUrl() {
+      const c = document.createElement('canvas');
+      c.width = 16;
+      c.height = 16;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#7bf5d8';
+      ctx.fillRect(5, 3, 6, 3);
+      ctx.fillStyle = '#3b9eff';
+      ctx.fillRect(3, 6, 10, 3);
+      ctx.fillStyle = '#8be6ff';
+      ctx.fillRect(2, 8, 12, 2);
+      ctx.fillStyle = '#ff85d8';
+      ctx.fillRect(4, 7, 2, 1);
+      ctx.fillRect(7, 7, 2, 1);
+      ctx.fillRect(10, 7, 2, 1);
+      return c.toDataURL();
+    }
+
+    const fallbackShipUrl = createFallbackShipDataUrl();
+    const fallbackAsteroidUrl = createFallbackAsteroidDataUrl();
+    const fallbackAlienUrl = createFallbackAlienDataUrl();
+    loadSmartImage(playerShipImg, 'nave-pixel', fallbackShipUrl);
+
+    const bgMusic = document.getElementById('bgMusic');
+    const musicBtn = document.getElementById('musicBtn');
+    let audioLoadFailed = false;
+
+    bgMusic.addEventListener('error', () => {
+      audioLoadFailed = true;
+      musicBtn.textContent = 'Música: Error';
+    });
+
+    bgMusic.addEventListener('canplaythrough', () => {
+      audioLoadFailed = false;
+      if (bgMusic.paused) {
+        musicBtn.textContent = 'Música: Off';
+      }
+    });
+
+    function toggleMusic(forcePlay = false) {
+      if (audioLoadFailed) {
+        bgMusic.load();
+      }
+      if (bgMusic.paused) {
+        bgMusic.play().then(() => {
+          musicBtn.textContent = 'Música: On';
+        }).catch(() => {
+          if (!forcePlay) {
+            musicBtn.textContent = 'Música: Off';
+          }
+        });
+      } else if (!forcePlay) {
+        bgMusic.pause();
+        musicBtn.textContent = 'Música: Off';
+      }
+    }
+
+    musicBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleMusic(false);
+    });
+
+    function showPromptForStage(stageIndex) {
+      const cfg = STAGES[stageIndex];
+      promptLabel.textContent = cfg.promptText;
+      touchPrompt.classList.add('visible');
+      promptShown = true;
+    }
+
+    function hidePrompt() {
+      touchPrompt.classList.remove('visible');
+      promptShown = false;
+    }
+
+    function openStageModal() {
+      if (mode !== 'stage' || isZoomedIn) return;
+      isZoomedIn = true;
+      hidePrompt();
+
+      if (bgMusic.paused && bgMusic.src) {
+        toggleMusic(true);
+      }
+
+      const cfg = STAGES[currentStage];
+      cardBadge.classList.remove('show');
+      cardImageWrap.classList.remove('hidden');
+      loadSmartImage(cardImage, cfg.imageBase);
+      cardText.textContent = cfg.text;
+      closeStageBtn.textContent = cfg.closeText;
+
+      setTimeout(() => {
+        if (isZoomedIn && mode === 'stage') {
+          storyOverlay.classList.add('open');
+        }
+      }, 420);
+    }
+
+    function setShipGameVisibility(active) {
+      shipGameLayer.classList.toggle('active', active);
+      shipControls.classList.toggle('visible', active);
+      obstacles.forEach((o) => {
+        o.el.style.display = active ? 'block' : 'none';
+      });
+    }
+
+    function startShipGame(nowSec) {
+      mode = 'ship_game';
+      playSpaceWrap.classList.remove('visible');
+      gameStartTime = nowSec;
+      shipXRatio = 0.5;
+      shipYRatio = window.innerHeight < 680 ? 0.71 : 0.75;
+      obstacles.forEach((o, idx) => {
+        resetObstacle(o, -70 - idx * 135);
+      });
+      setShipGameVisibility(true);
+    }
+
+    function restartShipGameOnCrash(nowSec) {
+      gameStartTime = nowSec;
+      shipXRatio = 0.5;
+      moveLeftHeld = false;
+      moveRightHeld = false;
+      btnLeft.classList.remove('pressed');
+      btnRight.classList.remove('pressed');
+      obstacles.forEach((o, idx) => {
+        resetObstacle(o, -70 - idx * 135);
+      });
+      hudBanner.textContent = '¡Chocaste! Reiniciando · 15s';
+    }
+
+    playSpaceBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      startShipGame(clock.getElapsedTime());
+    });
+
+    function openFinalModal() {
+      mode = 'final_card';
+      moveLeftHeld = false;
+      moveRightHeld = false;
+      btnLeft.classList.remove('pressed');
+      btnRight.classList.remove('pressed');
+
+      hudBanner.classList.remove('visible');
+      playSpaceWrap.classList.remove('visible');
+      setShipGameVisibility(false);
+
+      cardBadge.textContent = 'FINAL';
+      cardBadge.classList.add('show');
+      cardImageWrap.classList.add('hidden');
+      cardText.textContent = FINAL_MESSAGE;
+      closeStageBtn.textContent = 'Volver a empezar';
+      storyOverlay.classList.add('open');
+    }
+
+    function resetWholeExperience() {
+      storyOverlay.classList.remove('open');
+      cardBadge.classList.remove('show');
+      cardImageWrap.classList.remove('hidden');
+      playSpaceWrap.classList.remove('visible');
+      isZoomedIn = false;
+      currentStage = 0;
+      mode = 'stage';
+      stageEnteredAt = clock.getElapsedTime();
+      promptShown = false;
+      setShipGameVisibility(false);
+    }
+
+    function advanceFromModal() {
+      const now = clock.getElapsedTime();
+      storyOverlay.classList.remove('open');
+      isZoomedIn = false;
+
+      if (mode === 'final_card') {
+        resetWholeExperience();
+        return;
+      }
+
+      if (currentStage === 3) {
+        mode = 'time_warp';
+        warpStartTime = now;
+        hudBanner.textContent = 'Viajando en el tiempo...';
+        hudBanner.classList.add('visible');
+        return;
+      }
+
+      currentStage = currentStage + 1;
+      mode = 'space_warp';
+      warpStartTime = now;
+      stageEnteredAt = now;
+      promptShown = false;
+      hudBanner.textContent = 'Viajando por el espacio...';
+      hudBanner.classList.add('visible');
+    }
+
+    promptBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openStageModal();
+    });
+
+    closeStageBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      advanceFromModal();
+    });
+
+    // ========================================================
+    // ESCENA 3D Y CÁMARA
+    // ========================================================
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x01040d, 0.013);
+
+    const camera = new THREE.PerspectiveCamera(
+      55,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      250
+    );
+    const baseCamZ = 6.7;
+    camera.position.set(0, 0.15, baseCamZ);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    function createParticleTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gradient.addColorStop(0.0, 'rgba(255, 255, 255, 1)');
+      gradient.addColorStop(0.24, 'rgba(195, 236, 255, 0.96)');
+      gradient.addColorStop(0.55, 'rgba(30, 125, 255, 0.42)');
+      gradient.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createSparkleTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gradient.addColorStop(0.0, 'rgba(255, 255, 255, 1)');
+      gradient.addColorStop(0.2, 'rgba(255, 190, 235, 0.95)');
+      gradient.addColorStop(0.48, 'rgba(255, 95, 200, 0.34)');
+      gradient.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 64, 64);
+
+      ctx.fillStyle = 'rgba(255, 230, 248, 0.65)';
+      ctx.fillRect(31, 6, 2, 52);
+      ctx.fillRect(6, 31, 52, 2);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    const particleTexture = createParticleTexture();
+    const sparkleTexture = createSparkleTexture();
+
+    // ========================================================
+    // 1. FONDO ESPACIAL: PARTÍCULAS BRILLANTES Y ESTRELLAS DE VIAJE
+    // ========================================================
+    const SPACE_SPARKLES = 2200;
+    const spPos = new Float32Array(SPACE_SPARKLES * 3);
+    const spBasePos = new Float32Array(SPACE_SPARKLES * 3);
+    const spCol = new Float32Array(SPACE_SPARKLES * 3);
+    const spBaseCol = new Float32Array(SPACE_SPARKLES * 3);
+    const spPhase = new Float32Array(SPACE_SPARKLES);
+    const spSpeed = new Float32Array(SPACE_SPARKLES);
+
+    const cSpWhite = new THREE.Color('#ffffff');
+    const cSpIce = new THREE.Color('#a8ecff');
+    const cSpElectric = new THREE.Color('#3b9eff');
+    const cSpIndigo = new THREE.Color('#6a8dff');
+
+    for (let i = 0; i < SPACE_SPARKLES; i++) {
+      const x = (Math.random() - 0.5) * 34;
+      const y = (Math.random() - 0.5) * 24;
+      const z = -2.4 - Math.random() * 44;
+
+      spPos[i * 3] = spBasePos[i * 3] = x;
+      spPos[i * 3 + 1] = spBasePos[i * 3 + 1] = y;
+      spPos[i * 3 + 2] = spBasePos[i * 3 + 2] = z;
+
+      const pick = Math.random();
+      const col = new THREE.Color();
+      if (pick < 0.45) col.copy(cSpWhite);
+      else if (pick < 0.78) col.copy(cSpIce);
+      else if (pick < 0.92) col.copy(cSpElectric);
+      else col.copy(cSpIndigo);
+
+      const intensity = 0.65 + Math.random() * 0.35;
+      spBaseCol[i * 3] = col.r * intensity;
+      spBaseCol[i * 3 + 1] = col.g * intensity;
+      spBaseCol[i * 3 + 2] = col.b * intensity;
+
+      spCol[i * 3] = spBaseCol[i * 3];
+      spCol[i * 3 + 1] = spBaseCol[i * 3 + 1];
+      spCol[i * 3 + 2] = spBaseCol[i * 3 + 2];
+
+      spPhase[i] = Math.random() * Math.PI * 2;
+      spSpeed[i] = 0.6 + Math.random() * 1.8;
+    }
+
+    const spGeo = new THREE.BufferGeometry();
+    spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
+    spGeo.setAttribute('color', new THREE.BufferAttribute(spCol, 3));
+
+    const spMat = new THREE.PointsMaterial({
+      size: 0.24,
+      map: sparkleTexture,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const spaceSparkleField = new THREE.Points(spGeo, spMat);
+    scene.add(spaceSparkleField);
+
+    const WARP_STREAKS = 260;
+    const warpGeo = new THREE.BufferGeometry();
+    const warpPos = new Float32Array(WARP_STREAKS * 2 * 3);
+    const warpCol = new Float32Array(WARP_STREAKS * 2 * 3);
+    const warpData = [];
+
+    for (let i = 0; i < WARP_STREAKS; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 1.6 + Math.random() * 16;
+      const x = Math.cos(ang) * rad;
+      const y = Math.sin(ang) * rad;
+      const z = -Math.random() * 65;
+      const speed = 28 + Math.random() * 36;
+
+      warpData.push({ x, y, z, speed });
+
+      const vIdx = i * 6;
+      warpPos[vIdx] = x;
+      warpPos[vIdx + 1] = y;
+      warpPos[vIdx + 2] = z;
+      warpPos[vIdx + 3] = x;
+      warpPos[vIdx + 4] = y;
+      warpPos[vIdx + 5] = z - 2.5;
+
+      warpCol[vIdx] = 0.9;
+      warpCol[vIdx + 1] = 0.98;
+      warpCol[vIdx + 2] = 1.0;
+
+      warpCol[vIdx + 3] = 0.12;
+      warpCol[vIdx + 4] = 0.55;
+      warpCol[vIdx + 5] = 1.0;
+    }
+
+    warpGeo.setAttribute('position', new THREE.BufferAttribute(warpPos, 3));
+    warpGeo.setAttribute('color', new THREE.BufferAttribute(warpCol, 3));
+    const warpMat = new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const warpField = new THREE.LineSegments(warpGeo, warpMat);
+    scene.add(warpField);
+
+    const DEEP_STARS = 3600;
+    const starPositions = new Float32Array(DEEP_STARS * 3);
+    const starColors = new Float32Array(DEEP_STARS * 3);
+    const starBaseColors = new Float32Array(DEEP_STARS * 3);
+    const starPhases = new Float32Array(DEEP_STARS);
+
+    for (let i = 0; i < DEEP_STARS; i++) {
+      const radius = 28 + Math.random() * 85;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+
+      starPositions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+      starPositions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+      starPositions[i * 3 + 2] = radius * Math.cos(phi);
+
+      const pick = Math.random();
+      const col = new THREE.Color();
+      if (pick < 0.6) col.copy(cSpWhite);
+      else if (pick < 0.88) col.copy(cSpIce);
+      else col.copy(cSpElectric);
+
+      const brightness = 0.5 + Math.random() * 0.5;
+      starBaseColors[i * 3] = col.r * brightness;
+      starBaseColors[i * 3 + 1] = col.g * brightness;
+      starBaseColors[i * 3 + 2] = col.b * brightness;
+
+      starColors[i * 3] = starBaseColors[i * 3];
+      starColors[i * 3 + 1] = starBaseColors[i * 3 + 1];
+      starColors[i * 3 + 2] = starBaseColors[i * 3 + 2];
+
+      starPhases[i] = Math.random() * Math.PI * 2;
+    }
+
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+
+    const starMat = new THREE.PointsMaterial({
+      size: 0.22,
+      map: particleTexture,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const deepStarField = new THREE.Points(starGeo, starMat);
+    scene.add(deepStarField);
+
+    const NEBULA_COUNT = 280;
+    const nebPos = new Float32Array(NEBULA_COUNT * 3);
+    const nebCol = new Float32Array(NEBULA_COUNT * 3);
+    for (let i = 0; i < NEBULA_COUNT; i++) {
+      nebPos[i * 3] = (Math.random() - 0.5) * 32;
+      nebPos[i * 3 + 1] = (Math.random() - 0.5) * 22;
+      nebPos[i * 3 + 2] = -10 - Math.random() * 24;
+
+      const c = new THREE.Color().setHSL(0.58 + Math.random() * 0.08, 0.88, 0.26 + Math.random() * 0.18);
+      nebCol[i * 3] = c.r;
+      nebCol[i * 3 + 1] = c.g;
+      nebCol[i * 3 + 2] = c.b;
+    }
+    const nebGeo = new THREE.BufferGeometry();
+    nebGeo.setAttribute('position', new THREE.BufferAttribute(nebPos, 3));
+    nebGeo.setAttribute('color', new THREE.BufferAttribute(nebCol, 3));
+    const nebMat = new THREE.PointsMaterial({
+      size: 2.8,
+      map: particleTexture,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.09,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const nebula = new THREE.Points(nebGeo, nebMat);
+    scene.add(nebula);
+
+    const shootingStars = [];
+    for (let i = 0; i < 3; i++) {
+      const trailLen = 22;
+      const sGeo = new THREE.BufferGeometry();
+      const sPos = new Float32Array(trailLen * 3);
+      const sCol = new Float32Array(trailLen * 3);
+      for (let j = 0; j < trailLen; j++) {
+        const fade = 1 - j / trailLen;
+        sCol[j * 3] = 0.7 * fade;
+        sCol[j * 3 + 1] = 0.92 * fade;
+        sCol[j * 3 + 2] = 1.0 * fade;
+      }
+      sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+      sGeo.setAttribute('color', new THREE.BufferAttribute(sCol, 3));
+
+      const sMat = new THREE.PointsMaterial({
+        size: 0.16,
+        map: particleTexture,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      const mesh = new THREE.Points(sGeo, sMat);
+      scene.add(mesh);
+
+      shootingStars.push({
+        mesh,
+        geo: sGeo,
+        active: false,
+        timer: 2 + i * 3.8,
+        pos: new THREE.Vector3(),
+        vel: new THREE.Vector3()
+      });
+    }
+
+    // ========================================================
+    // 2. GEOMETRÍAS: CORAZÓN, MARIPOSA, LIRIO Y CONSTELACIÓN MARIANA
+    // ========================================================
+
+    function outlineHeartPoint(t, scale = 0.72) {
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y =
+        13 * Math.cos(t) -
+        5 * Math.cos(2 * t) -
+        2 * Math.cos(3 * t) -
+        Math.cos(4 * t);
+
+      const p = new THREE.Vector3(x * scale * 0.08, y * scale * 0.08, 0);
+      const lower = THREE.MathUtils.clamp((-0.2 - p.y) / 1.2, 0, 1);
+      const notch = Math.exp(-Math.pow(p.x / 0.28, 2)) * THREE.MathUtils.clamp(p.y / 0.6, 0, 1);
+
+      p.x *= 1 - lower * 0.12;
+      p.y += lower * 0.08 + notch * 0.12 + 0.35;
+      return p;
+    }
+
+    function butterflyPoint(index, total) {
+      const r = index / total;
+
+      if (r < 0.085) {
+        const sub = r / 0.085;
+
+        if (sub > 0.82) {
+          const side = sub < 0.91 ? -1 : 1;
+          const t = Math.random();
+          const curve = Math.pow(t, 1.7) * 0.42;
+          const hook = t > 0.8 ? Math.sin((t - 0.8) * Math.PI * 2.5) * 0.06 : 0;
+          return {
+            x: side * (0.03 + curve + hook),
+            y: 0.72 + t * 0.58,
+            z: 0.06 + t * 0.16,
+            wingSide: 0,
+            wingSpan: 0,
+            isUpperWing: 0,
+            detailBoost: t > 0.85 ? 0.9 : 0.45
+          };
+        }
+
+        if (sub > 0.77) {
+          const side = sub < 0.795 ? -1 : 1;
+          return {
+            x: side * 0.062,
+            y: 0.68 + (Math.random() - 0.5) * 0.03,
+            z: 0.06 + (Math.random() - 0.5) * 0.03,
+            wingSide: 0,
+            wingSpan: 0,
+            isUpperWing: 0,
+            detailBoost: 1.0
+          };
+        }
+
+        const u = Math.random();
+        const bodyY = THREE.MathUtils.lerp(-1.02, 0.72, u);
+        let radius = 0.03;
+        if (u > 0.86) {
+          radius = 0.055 * Math.sin(((u - 0.86) / 0.14) * Math.PI);
+        } else if (u > 0.58) {
+          radius = 0.085 * Math.sin(((u - 0.58) / 0.28) * Math.PI * 0.85 + 0.15);
+        } else {
+          const seg = 0.85 + 0.15 * Math.sin(u * 48);
+          radius = 0.068 * Math.sin((u / 0.58) * Math.PI) * seg;
+        }
+
+        const ang = Math.random() * Math.PI * 2;
+        return {
+          x: Math.cos(ang) * radius,
+          y: bodyY,
+          z: Math.sin(ang) * radius * 0.9,
+          wingSide: 0,
+          wingSpan: 0,
+          isUpperWing: 0,
+          detailBoost: u > 0.58 ? 0.6 : 0.35
+        };
+      }
+
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const isUpper = Math.random() < 0.58;
+
+      const mode = Math.random();
+      let u = Math.random();
+      let v = Math.random();
+      let detailBoost = 0.15;
+
+      if (mode < 0.24) {
+        u = 0.94 + Math.random() * 0.06;
+        detailBoost = 0.85;
+      } else if (mode < 0.54) {
+        const numVeins = isUpper ? 8 : 6;
+        const veinIdx = Math.floor(Math.random() * numVeins);
+        const veinBase = (veinIdx + 0.5) / numVeins;
+        v = THREE.MathUtils.clamp(
+          veinBase + Math.sin(u * Math.PI) * 0.035 + (Math.random() - 0.5) * 0.016,
+          0.02,
+          0.98
+        );
+        u = Math.pow(Math.random(), 0.75);
+        detailBoost = 0.72 * (1 - u * 0.35);
+      } else {
+        u = Math.pow(Math.random(), 0.62);
+        detailBoost = (1 - u) * 0.45 + Math.sin(v * Math.PI) * 0.2;
+      }
+
+      let wx = 0;
+      let wy = 0;
+      let wz = 0;
+
+      if (isUpper) {
+        const theta = THREE.MathUtils.lerp(0.88, -0.32, v);
+        const costalCurve = Math.pow(Math.sin(v * Math.PI * 0.88 + 0.12), 0.72);
+        const scallop = 1 + 0.028 * Math.sin(v * Math.PI * 9) * u;
+        const maxReach = (0.55 + 1.72 * costalCurve) * scallop;
+
+        const rDist = u * maxReach;
+        wx = side * (0.065 + Math.cos(theta) * rDist * 1.12);
+        wy = 0.24 + Math.sin(theta) * rDist * 1.08 + u * (1 - v) * 0.34;
+        wz = Math.sin(u * Math.PI) * 0.09 - v * 0.05 + (Math.random() - 0.5) * 0.025;
+      } else {
+        const theta = THREE.MathUtils.lerp(-0.18, -1.42, v);
+        const fanCurve = Math.sin(v * Math.PI * 0.92 + 0.08);
+        const tailBoost = Math.exp(-Math.pow((v - 0.76) / 0.09, 2)) * 0.34;
+        const scallop = 1 + 0.032 * Math.sin(v * Math.PI * 7) * u;
+        const maxReach = (0.35 + 1.25 * fanCurve + tailBoost) * scallop;
+
+        const rDist = u * maxReach;
+        wx = side * (0.055 + Math.cos(theta) * rDist * 1.05);
+        wy = -0.02 + Math.sin(theta) * rDist * 1.06;
+        wz = -0.04 + Math.sin(u * Math.PI) * 0.06 + (Math.random() - 0.5) * 0.025;
+      }
+
+      return {
+        x: wx,
+        y: wy,
+        z: wz,
+        wingSide: side,
+        wingSpan: Math.min(1, Math.abs(wx) / 2.15),
+        isUpperWing: isUpper ? 1 : 0,
+        detailBoost
+      };
+    }
+
+    function lilyPoint(index, total) {
+      const r = index / total;
+
+      if (r < 0.07) {
+        const t = Math.random();
+        const stemY = THREE.MathUtils.lerp(-2.15, -0.25, t);
+        const curveX = Math.sin((1 - t) * 1.6) * 0.14;
+        const rad = 0.032 + t * 0.025;
+        const ang = Math.random() * Math.PI * 2;
+        return {
+          x: curveX + Math.cos(ang) * rad,
+          y: stemY,
+          z: Math.sin(ang) * rad,
+          detailBoost: 0.25
+        };
+      }
+
+      if (r < 0.15) {
+        const stamenIdx = index % 6;
+        const baseAngle = (stamenIdx / 6) * Math.PI * 2 + 0.25;
+        const t = Math.random();
+        const isTip = t > 0.84;
+        const spread = Math.sin(t * Math.PI * 0.5) * 0.42;
+        const height = -0.15 + t * 1.05;
+        const jitter = isTip ? 0.048 : 0.012;
+
+        return {
+          x: Math.cos(baseAngle) * spread + (Math.random() - 0.5) * jitter,
+          y: height + (Math.random() - 0.5) * jitter,
+          z: Math.sin(baseAngle) * spread + (Math.random() - 0.5) * jitter,
+          detailBoost: isTip ? 1.0 : 0.55
+        };
+      }
+
+      const petalIdx = index % 6;
+      const isOuter = petalIdx % 2 === 0;
+      const petalAngle = (petalIdx / 6) * Math.PI * 2;
+
+      const u = Math.pow(Math.random(), 0.78);
+      const texPick = Math.random();
+      let v = 0;
+      let detailBoost = 0.18;
+
+      if (texPick < 0.26) {
+        v = (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 0.1);
+        detailBoost = 0.82;
+      } else if (texPick < 0.42) {
+        v = (Math.random() - 0.5) * 0.12;
+        detailBoost = 0.78;
+      } else {
+        v = Math.random() * 2 - 1;
+        const speckle = u > 0.12 && u < 0.58 && Math.abs(v) < 0.65 && Math.random() < 0.22;
+        detailBoost = speckle ? 0.9 : (1 - u) * 0.35;
+      }
+
+      const maxHalfWidth = isOuter ? 0.45 : 0.39;
+      const widthProfile = Math.sin(Math.pow(u, 0.82) * Math.PI) * maxHalfWidth;
+      const localWidth = v * widthProfile;
+
+      const petalLength = isOuter ? 1.74 : 1.6;
+      const radialDist = Math.pow(u, 0.88) * petalLength + 0.06;
+      const archHeight =
+        -0.25 +
+        Math.sin(u * Math.PI * 0.72) * (isOuter ? 1.18 : 1.32) -
+        Math.pow(u, 2.6) * (isOuter ? 0.42 : 0.25);
+
+      const cupDepth = (1 - v * v) * 0.075 * Math.sin(u * Math.PI);
+
+      const pxLocal = radialDist;
+      const pyLocal = archHeight - cupDepth;
+      const pzLocal = localWidth;
+
+      const cosA = Math.cos(petalAngle);
+      const sinA = Math.sin(petalAngle);
+
+      const x = pxLocal * cosA - pzLocal * sinA;
+      const z = pxLocal * sinA + pzLocal * cosA;
+      const y = pyLocal + (Math.random() - 0.5) * 0.022;
+
+      const tilt = 0.48;
+      const tiltedY = y * Math.cos(tilt) - z * Math.sin(tilt) + 0.15;
+      const tiltedZ = y * Math.sin(tilt) + z * Math.cos(tilt);
+
+      return {
+        x,
+        y: tiltedY,
+        z: tiltedZ,
+        detailBoost
+      };
+    }
+
+    const LETTERS_MARIANA = {
+      M: {
+        nodes: [
+          [-0.42, -0.55],
+          [-0.42, 0.55],
+          [0.0, 0.04],
+          [0.42, 0.55],
+          [0.42, -0.55]
+        ],
+        edges: [
+          [0, 1],
+          [1, 2],
+          [2, 3],
+          [3, 4]
+        ]
+      },
+      A: {
+        nodes: [
+          [-0.38, -0.55],
+          [0.0, 0.55],
+          [0.38, -0.55],
+          [-0.22, -0.04],
+          [0.22, -0.04]
+        ],
+        edges: [
+          [0, 1],
+          [1, 2],
+          [3, 4]
+        ]
+      },
+      R: {
+        nodes: [
+          [-0.35, -0.55],
+          [-0.35, 0.55],
+          [0.2, 0.55],
+          [0.34, 0.28],
+          [0.2, 0.02],
+          [-0.35, 0.02],
+          [0.38, -0.55]
+        ],
+        edges: [
+          [0, 1],
+          [1, 2],
+          [2, 3],
+          [3, 4],
+          [4, 5],
+          [4, 6]
+        ]
+      },
+      I: {
+        nodes: [
+          [-0.2, 0.55],
+          [0.2, 0.55],
+          [0.0, 0.55],
+          [0.0, -0.55],
+          [-0.2, -0.55],
+          [0.2, -0.55]
+        ],
+        edges: [
+          [0, 1],
+          [2, 3],
+          [4, 5]
+        ]
+      },
+      N: {
+        nodes: [
+          [-0.36, -0.55],
+          [-0.36, 0.55],
+          [0.36, -0.55],
+          [0.36, 0.55]
+        ],
+        edges: [
+          [0, 1],
+          [1, 2],
+          [2, 3]
+        ]
+      }
+    };
+
+    const WORD = ['M', 'A', 'R', 'I', 'A', 'N', 'A'];
+    const constellationSegments = [];
+    const constellationStars = [];
+
+    const letterSpacing = 0.72;
+    const totalWidth = (WORD.length - 1) * letterSpacing;
+    const startXWord = -totalWidth / 2;
+
+    WORD.forEach((ch, idx) => {
+      const def = LETTERS_MARIANA[ch];
+      const cx = startXWord + idx * letterSpacing;
+      const cy = 0.16 + Math.sin(idx * 0.75) * 0.05;
+      const cz = Math.cos(idx * 0.9) * 0.06;
+
+      const worldNodes = def.nodes.map(([nx, ny]) => {
+        const vx = cx + nx * 0.56;
+        const vy = cy + ny * 0.56;
+        const vz = cz + (Math.random() - 0.5) * 0.04;
+        const vec = new THREE.Vector3(vx, vy, vz);
+        constellationStars.push(vec);
+        return vec;
+      });
+
+      def.edges.forEach(([a, b]) => {
+        const pA = worldNodes[a];
+        const pB = worldNodes[b];
+        const len = pA.distanceTo(pB);
+        constellationSegments.push({ a: pA, b: pB, len });
+      });
+    });
+
+    const totalSegLen = constellationSegments.reduce((acc, s) => acc + s.len, 0);
+
+    const lineCoords = [];
+    constellationSegments.forEach((seg) => {
+      lineCoords.push(seg.a.x, seg.a.y, seg.a.z, seg.b.x, seg.b.y, seg.b.z);
+    });
+    const constLineGeo = new THREE.BufferGeometry();
+    constLineGeo.setAttribute('position', new THREE.Float32BufferAttribute(lineCoords, 3));
+    const constLineMat = new THREE.LineBasicMaterial({
+      color: 0x38a5ff,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const constellationLines = new THREE.LineSegments(constLineGeo, constLineMat);
+
+    const nodePosArr = new Float32Array(constellationStars.length * 3);
+    constellationStars.forEach((v, i) => {
+      nodePosArr[i * 3] = v.x;
+      nodePosArr[i * 3 + 1] = v.y;
+      nodePosArr[i * 3 + 2] = v.z;
+    });
+    const constNodeGeo = new THREE.BufferGeometry();
+    constNodeGeo.setAttribute('position', new THREE.BufferAttribute(nodePosArr, 3));
+    const constNodeMat = new THREE.PointsMaterial({
+      size: 0.26,
+      map: sparkleTexture,
+      color: 0xff85d8,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const constellationNodes = new THREE.Points(constNodeGeo, constNodeMat);
+
+    function constellationMarianaPoint(index, total) {
+      const r = index / total;
+
+      if (r < 0.16) {
+        const star = constellationStars[index % constellationStars.length];
+        const spread = 0.025;
+        return {
+          x: star.x + (Math.random() - 0.5) * spread,
+          y: star.y + (Math.random() - 0.5) * spread,
+          z: star.z + (Math.random() - 0.5) * spread,
+          detailBoost: 1.0,
+          isRosyNode: true
+        };
+      }
+
+      let targetPick = Math.random() * totalSegLen;
+      let chosen = constellationSegments[constellationSegments.length - 1];
+      for (const seg of constellationSegments) {
+        if (targetPick <= seg.len) {
+          chosen = seg;
+          break;
+        }
+        targetPick -= seg.len;
+      }
+
+      const t = Math.random();
+      const px = THREE.MathUtils.lerp(chosen.a.x, chosen.b.x, t);
+      const py = THREE.MathUtils.lerp(chosen.a.y, chosen.b.y, t);
+      const pz = THREE.MathUtils.lerp(chosen.a.z, chosen.b.z, t);
+
+      const jitter = 0.014;
+      return {
+        x: px + (Math.random() - 0.5) * jitter,
+        y: py + (Math.random() - 0.5) * jitter,
+        z: pz + (Math.random() - 0.5) * jitter,
+        detailBoost: 0.45,
+        isRosyNode: false
+      };
+    }
+
+    // ========================================================
+    // 3. SISTEMA PRINCIPAL DE PARTÍCULAS
+    // ========================================================
+    const PARTICLE_COUNT = 12500;
+    const positions = new Float32Array(PARTICLE_COUNT * 3);
+    const heartPositions = new Float32Array(PARTICLE_COUNT * 3);
+    const butterflyPositions = new Float32Array(PARTICLE_COUNT * 3);
+    const lilyPositions = new Float32Array(PARTICLE_COUNT * 3);
+    const marianaPositions = new Float32Array(PARTICLE_COUNT * 3);
+    const startPositions = new Float32Array(PARTICLE_COUNT * 3);
+    const colors = new Float32Array(PARTICLE_COUNT * 3);
+    const baseColors = new Float32Array(PARTICLE_COUNT * 3);
+    const delays = new Float32Array(PARTICLE_COUNT);
+    const spiralAngles = new Float32Array(PARTICLE_COUNT);
+    const randomDirs = new Float32Array(PARTICLE_COUNT * 3);
+
+    const wingSideArr = new Float32Array(PARTICLE_COUNT);
+    const wingSpanArr = new Float32Array(PARTICLE_COUNT);
+    const isUpperWingArr = new Float32Array(PARTICLE_COUNT);
+
+    const heartDetailArr = new Float32Array(PARTICLE_COUNT);
+    const butterflyDetailArr = new Float32Array(PARTICLE_COUNT);
+    const lilyDetailArr = new Float32Array(PARTICLE_COUNT);
+    const marianaDetailArr = new Float32Array(PARTICLE_COUNT);
+    const isMarianaRosyArr = new Float32Array(PARTICLE_COUNT);
+
+    const cDeepBlue = new THREE.Color('#0842e8');
+    const cElectricBlue = new THREE.Color('#1f85ff');
+    const cCyanGlow = new THREE.Color('#66dcff');
+    const cWhiteStar = new THREE.Color('#f0f9ff');
+    const cRosyStar = new THREE.Color('#ff7ad1');
+
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      const t = Math.random() * Math.PI * 2;
+      const isOutline = Math.random() < 0.42;
+      const rScale = isOutline
+        ? 0.96 + (Math.random() - 0.5) * 0.07
+        : Math.pow(Math.random(), 0.55) * 0.95;
+
+      const pt = outlineHeartPoint(t, 1.38 * rScale);
+      const thickness = (1 - rScale * 0.72) * 0.68;
+      const hz = (Math.random() - 0.5) * 2 * thickness;
+
+      heartPositions[i * 3] = pt.x;
+      heartPositions[i * 3 + 1] = pt.y;
+      heartPositions[i * 3 + 2] = hz;
+      heartDetailArr[i] = isOutline ? 0.75 : (1 - rScale) * 0.45;
+
+      const bpt = butterflyPoint(i, PARTICLE_COUNT);
+      butterflyPositions[i * 3] = bpt.x;
+      butterflyPositions[i * 3 + 1] = bpt.y;
+      butterflyPositions[i * 3 + 2] = bpt.z;
+      wingSideArr[i] = bpt.wingSide;
+      wingSpanArr[i] = bpt.wingSpan;
+      isUpperWingArr[i] = bpt.isUpperWing;
+      butterflyDetailArr[i] = bpt.detailBoost;
+
+      const lpt = lilyPoint(i, PARTICLE_COUNT);
+      lilyPositions[i * 3] = lpt.x;
+      lilyPositions[i * 3 + 1] = lpt.y;
+      lilyPositions[i * 3 + 2] = lpt.z;
+      lilyDetailArr[i] = lpt.detailBoost;
+
+      const mpt = constellationMarianaPoint(i, PARTICLE_COUNT);
+      marianaPositions[i * 3] = mpt.x;
+      marianaPositions[i * 3 + 1] = mpt.y;
+      marianaPositions[i * 3 + 2] = mpt.z;
+      marianaDetailArr[i] = mpt.detailBoost;
+      isMarianaRosyArr[i] = mpt.isRosyNode ? 1 : 0;
+
+      const rTheta = Math.random() * Math.PI * 2;
+      const rPhi = Math.acos(2 * Math.random() - 1);
+      randomDirs[i * 3] = Math.sin(rPhi) * Math.cos(rTheta);
+      randomDirs[i * 3 + 1] = Math.sin(rPhi) * Math.sin(rTheta);
+      randomDirs[i * 3 + 2] = Math.cos(rPhi);
+
+      const floorAngle = Math.random() * Math.PI * 2;
+      const floorRadius = 0.25 + Math.random() * 2.1;
+      startPositions[i * 3] = Math.cos(floorAngle) * floorRadius;
+      startPositions[i * 3 + 1] = -2.35 + (Math.random() - 0.5) * 0.12;
+      startPositions[i * 3 + 2] = Math.sin(floorAngle) * floorRadius;
+
+      positions[i * 3] = startPositions[i * 3];
+      positions[i * 3 + 1] = startPositions[i * 3 + 1];
+      positions[i * 3 + 2] = startPositions[i * 3 + 2];
+
+      delays[i] = Math.random() * 1.25;
+      spiralAngles[i] = floorAngle;
+
+      const colorMix = Math.random();
+      const col = new THREE.Color();
+      if (colorMix < 0.45) {
+        col.copy(cDeepBlue).lerp(cElectricBlue, Math.random());
+      } else if (colorMix < 0.85) {
+        col.copy(cElectricBlue).lerp(cCyanGlow, Math.random());
+      } else {
+        col.copy(cWhiteStar);
+      }
+
+      baseColors[i * 3] = col.r;
+      baseColors[i * 3 + 1] = col.g;
+      baseColors[i * 3 + 2] = col.b;
+
+      colors[i * 3] = col.r * 0.75;
+      colors[i * 3 + 1] = col.g * 0.75;
+      colors[i * 3 + 2] = col.b * 0.75;
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const material = new THREE.PointsMaterial({
+      size: 0.048,
+      map: particleTexture,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.96,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const mainGroup = new THREE.Group();
+    const particles = new THREE.Points(geometry, material);
+    mainGroup.add(particles);
+    mainGroup.add(constellationLines);
+    mainGroup.add(constellationNodes);
+    scene.add(mainGroup);
+
+    const ringGeo = new THREE.RingGeometry(0.1, 0.16, 64);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x66d9ff,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const pulseRing = new THREE.Mesh(ringGeo, ringMat);
+    mainGroup.add(pulseRing);
+
+    // ========================================================
+    // 4. MINIJUEGO FINAL: ASTEROIDES + NAVES OVNIS ALIENÍGENAS
+    // ========================================================
+    const OBSTACLE_COUNT = 6;
+    const obstacles = [];
+
+    function loadAlienImage(imgEl) {
+      const candidates = [
+        'alienigena.png',
+        'alienigena.jpg',
+        'alienigena.webp',
+        'imagen alienigena.png',
+        'imagen-alienigena.png',
+        'img/alienigena.png',
+        'img/imagen alienigena.png',
+        'img/imagen-alienigena.png'
+      ];
+      let idx = 0;
+      imgEl.onerror = () => {
+        idx++;
+        if (idx < candidates.length) {
+          imgEl.src = candidates[idx];
+        } else {
+          imgEl.onerror = null;
+          imgEl.src = fallbackAlienUrl;
+        }
+      };
+      imgEl.src = candidates[0];
+    }
+
+    for (let i = 0; i < OBSTACLE_COUNT; i++) {
+      const isAlien = i % 2 === 1;
+      const img = document.createElement('img');
+      img.className = 'game-sprite enemy-img';
+      img.alt = isAlien ? 'Nave alienígena' : 'Asteroide';
+      img.style.display = 'none';
+
+      if (isAlien) {
+        loadAlienImage(img);
+      } else {
+        loadSmartImage(img, 'asteroide', fallbackAsteroidUrl);
+      }
+      shipGameLayer.appendChild(img);
+
+      obstacles.push({
+        el: img,
+        isAlien,
+        xRatio: 0.2 + Math.random() * 0.6,
+        yPx: -80 - i * 135,
+        speedPx: 145 + Math.random() * 45,
+        angle: Math.random() * 360,
+        rotSpeed: isAlien ? 0 : (Math.random() < 0.5 ? -1 : 1) * (45 + Math.random() * 55),
+        swayPhase: Math.random() * Math.PI * 2
+      });
+    }
+
+    function resetObstacle(obs, topOffsetPx = -70) {
+      obs.xRatio = 0.15 + Math.random() * 0.7;
+      obs.yPx = topOffsetPx - Math.random() * 130;
+      obs.speedPx = 142 + Math.random() * 46;
+      obs.angle = Math.random() * 360;
+      obs.swayPhase = Math.random() * Math.PI * 2;
+    }
+
+    let shipXRatio = 0.5;
+    let shipYRatio = 0.74;
+    let moveLeftHeld = false;
+    let moveRightHeld = false;
+    let pointerDraggingShip = false;
+
+    function bindDirectionButton(btn, setter) {
+      const press = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setter(true);
+        btn.classList.add('pressed');
+      };
+      const release = (e) => {
+        if (e) e.stopPropagation();
+        setter(false);
+        btn.classList.remove('pressed');
+      };
+
+      btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointerleave', release);
+      btn.addEventListener('pointercancel', release);
+    }
+
+    bindDirectionButton(btnLeft, (v) => (moveLeftHeld = v));
+    bindDirectionButton(btnRight, (v) => (moveRightHeld = v));
+
+    // ========================================================
+    // 5. INTERACCIÓN TÁCTIL (ROTAR EN 3D O TOCAR FIGURA)
+    // ========================================================
+    let isDragging = false;
+    let prevX = 0;
+    let prevY = 0;
+    let movedDist = 0;
+
+    let targetRotY = 0;
+    let targetRotX = 0;
+    let rotVelY = 0;
+    let rotVelX = 0;
+
+    let targetPosX = 0;
+    let targetPosY = 0;
+
+    window.addEventListener('pointerdown', (e) => {
+      if (mode === 'ship_game') {
+        if (!e.target.closest('.dir-btn')) {
+          pointerDraggingShip = true;
+          shipXRatio = THREE.MathUtils.clamp(e.clientX / window.innerWidth, 0.12, 0.88);
+        }
+        return;
+      }
+      if (isZoomedIn || mode !== 'stage') return;
+      isDragging = true;
+      prevX = e.clientX;
+      prevY = e.clientY;
+      movedDist = 0;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (mode === 'ship_game' && pointerDraggingShip) {
+        shipXRatio = THREE.MathUtils.clamp(e.clientX / window.innerWidth, 0.12, 0.88);
+        return;
+      }
+      if (!isDragging || isZoomedIn || mode !== 'stage') return;
+
+      const dx = e.clientX - prevX;
+      const dy = e.clientY - prevY;
+      movedDist += Math.hypot(dx, dy);
+
+      rotVelY = dx * 0.0085;
+      rotVelX = dy * 0.0065;
+
+      targetRotY += rotVelY;
+      targetRotX = THREE.MathUtils.clamp(targetRotX + rotVelX, -0.85, 0.85);
+
+      targetPosX = THREE.MathUtils.clamp(targetPosX + dx * 0.0032, -1.6, 1.6);
+      targetPosY = THREE.MathUtils.clamp(targetPosY - dy * 0.0032, -1.2, 1.2);
+
+      prevX = e.clientX;
+      prevY = e.clientY;
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      pointerDraggingShip = false;
+      if (!isDragging) return;
+      isDragging = false;
+
+      if (mode === 'stage' && movedDist < 12 && promptShown && !isZoomedIn) {
+        const cx = window.innerWidth * 0.5;
+        const cy = window.innerHeight * 0.48;
+        const distCenter = Math.hypot(e.clientX - cx, e.clientY - cy);
+        if (distCenter < Math.min(window.innerWidth, window.innerHeight) * 0.36) {
+          openStageModal();
+        }
+      }
+    });
+
+    window.addEventListener('pointerleave', () => {
+      pointerDraggingShip = false;
+      isDragging = false;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (mode !== 'ship_game') return;
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        moveLeftHeld = true;
+        btnLeft.classList.add('pressed');
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        moveRightHeld = true;
+        btnRight.classList.add('pressed');
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        moveLeftHeld = false;
+        btnLeft.classList.remove('pressed');
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        moveRightHeld = false;
+        btnRight.classList.remove('pressed');
+      }
+    });
+
+    // ========================================================
+    // 6. ANIMACIÓN PRINCIPAL
+    // ========================================================
+    const clock = new THREE.Clock();
+    let prevTime = 0;
+    let wHeart = 1;
+    let wButterfly = 0;
+    let wLily = 0;
+    let wMariana = 0;
+    let travelPower = 0;
+    let timeWarpPower = 0;
+
+    function getMarianaCameraZ() {
+      const aspect = window.innerWidth / window.innerHeight;
+      if (aspect < 0.65) return 10.6;
+      if (aspect < 1.0) return 9.0;
+      return 7.3;
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+      const dt = Math.min(elapsed - prevTime, 0.05);
+      prevTime = elapsed;
+
+      let rawSpaceCurve = 0;
+      let rawTimeCurve = 0;
+
+      if (mode === 'space_warp') {
+        const t = (elapsed - warpStartTime) / SPACE_WARP_DURATION;
+        if (t >= 1) {
+          mode = 'stage';
+          stageEnteredAt = elapsed;
+          hudBanner.classList.remove('visible');
+        } else {
+          rawSpaceCurve = Math.sin(t * Math.PI);
+        }
+      } else if (mode === 'time_warp') {
+        const t = (elapsed - warpStartTime) / TIME_WARP_DURATION;
+        if (t >= 1) {
+          mode = 'space_option';
+          hudBanner.textContent = 'Transición completada';
+          hudBanner.classList.add('visible');
+          playSpaceWrap.classList.add('visible');
+        } else {
+          rawTimeCurve = Math.sin(t * Math.PI);
+          const secLeft = Math.max(1, Math.ceil((1 - t) * TIME_WARP_DURATION));
+          hudBanner.textContent = `Viaje en el tiempo · ${secLeft}s`;
+        }
+      } else if (mode === 'ship_game') {
+        const gameElapsed = elapsed - gameStartTime;
+        const remaining = Math.max(0, Math.ceil(GAME_DURATION - gameElapsed));
+        hudBanner.textContent = `Esquiva asteroides y ovnis · ${remaining}s`;
+        hudBanner.classList.add('visible');
+
+        if (gameElapsed >= GAME_DURATION) {
+          openFinalModal();
+        }
+      }
+
+      travelPower += (rawSpaceCurve - travelPower) * 0.14;
+      timeWarpPower += (rawTimeCurve - timeWarpPower) * 0.12;
+      const anyWarp = Math.max(travelPower, timeWarpPower);
+
+      const timeInStage = elapsed - stageEnteredAt;
+      const readyDelay = currentStage === 0 && elapsed < 5 ? 2.6 : 1.05;
+      if (mode === 'stage' && !isZoomedIn && !promptShown && timeInStage >= readyDelay) {
+        showPromptForStage(currentStage);
+      }
+
+      // 1. Fondo espacial
+      const spPosAttr = spGeo.attributes.position;
+      const spColAttr = spGeo.attributes.color;
+      const spaceForwardSpeed = anyWarp * 28 * dt;
+
+      for (let i = 0; i < SPACE_SPARKLES; i++) {
+        const idx = i * 3;
+        const spd = spSpeed[i];
+        const ph = spPhase[i];
+
+        if (anyWarp > 0.02) {
+          spBasePos[idx + 2] += spaceForwardSpeed * (0.7 + spd * 0.4);
+          if (spBasePos[idx + 2] > 4.5) {
+            spBasePos[idx + 2] = -42 - Math.random() * 8;
+          }
+        }
+
+        spPos[idx] = spBasePos[idx] + Math.sin(elapsed * 0.25 * spd + ph) * 0.45;
+        spPos[idx + 1] = spBasePos[idx + 1] + Math.cos(elapsed * 0.22 * spd + ph) * 0.45;
+        spPos[idx + 2] = spBasePos[idx + 2];
+
+        const flash = Math.pow(0.5 + 0.5 * Math.sin(elapsed * 2.6 * spd + ph), 2.5);
+        const brightness = (0.35 + flash * 1.15) * (1 + anyWarp * 0.6);
+
+        spCol[idx] = spBaseCol[idx] * brightness;
+        spCol[idx + 1] = spBaseCol[idx + 1] * brightness;
+        spCol[idx + 2] = spBaseCol[idx + 2] * brightness;
+      }
+      spPosAttr.needsUpdate = true;
+      spColAttr.needsUpdate = true;
+
+      spaceSparkleField.rotation.y = targetRotY * 0.14 + Math.sin(elapsed * 0.06) * 0.05 + timeWarpPower * 0.35;
+      spaceSparkleField.rotation.x = targetRotX * 0.14;
+
+      // 2. Estelas de viaje espacial / viaje en el tiempo
+      warpMat.opacity = anyWarp * 0.88;
+      if (anyWarp > 0.01) {
+        const wAttr = warpGeo.attributes.position;
+        const streakLen = 1.5 + anyWarp * 12.5;
+        for (let i = 0; i < WARP_STREAKS; i++) {
+          const item = warpData[i];
+          item.z += item.speed * (0.35 + anyWarp * 1.8) * dt;
+          if (item.z > 8) {
+            item.z = -58 - Math.random() * 14;
+            const ang = Math.random() * Math.PI * 2;
+            const rad = 1.6 + Math.random() * 16;
+            item.x = Math.cos(ang) * rad;
+            item.y = Math.sin(ang) * rad;
+          }
+          const vIdx = i * 6;
+          warpPos[vIdx] = item.x;
+          warpPos[vIdx + 1] = item.y;
+          warpPos[vIdx + 2] = item.z;
+          warpPos[vIdx + 3] = item.x;
+          warpPos[vIdx + 4] = item.y;
+          warpPos[vIdx + 5] = item.z - streakLen;
+        }
+        wAttr.needsUpdate = true;
+      }
+
+      // 3. Estrellas profundas y nebulosa
+      deepStarField.rotation.y = elapsed * 0.012 + targetRotY * 0.06 + timeWarpPower * 0.45;
+      deepStarField.rotation.x = Math.sin(elapsed * 0.01) * 0.06 + targetRotX * 0.06;
+      nebula.rotation.z = elapsed * 0.007 + anyWarp * 0.4;
+
+      const starColAttr = starGeo.attributes.color;
+      for (let i = 0; i < DEEP_STARS; i += 2) {
+        const twinkle = 0.65 + 0.35 * Math.sin(elapsed * 2.4 + starPhases[i]);
+        starColors[i * 3] = starBaseColors[i * 3] * twinkle;
+        starColors[i * 3 + 1] = starBaseColors[i * 3 + 1] * twinkle;
+        starColors[i * 3 + 2] = starBaseColors[i * 3 + 2] * twinkle;
+      }
+      starColAttr.needsUpdate = true;
+
+      // 4. Estrellas fugaces
+      for (const s of shootingStars) {
+        if (!s.active) {
+          s.timer -= dt;
+          if (s.timer <= 0) {
+            s.active = true;
+            s.pos.set(
+              (Math.random() - 0.3) * 24,
+              6 + Math.random() * 7,
+              -12 - Math.random() * 18
+            );
+            s.vel.set(-14 - Math.random() * 8, -7 - Math.random() * 5, 0);
+            s.mesh.visible = true;
+          } else {
+            s.mesh.visible = false;
+          }
+        } else {
+          s.pos.addScaledVector(s.vel, dt);
+          const arr = s.geo.attributes.position.array;
+          const len = arr.length / 3;
+          for (let j = 0; j < len; j++) {
+            const lag = j * 0.014;
+            arr[j * 3] = s.pos.x - s.vel.x * lag;
+            arr[j * 3 + 1] = s.pos.y - s.vel.y * lag;
+            arr[j * 3 + 2] = s.pos.z;
+          }
+          s.geo.attributes.position.needsUpdate = true;
+
+          if (s.pos.y < -12 || s.pos.x < -22) {
+            s.active = false;
+            s.timer = 4 + Math.random() * 6;
+          }
+        }
+      }
+
+      // 5. Pesos de cada figura
+      const keepMarianaDuringWarp = mode === 'time_warp' && (elapsed - warpStartTime) < 1.1;
+      const goalHeart = mode === 'stage' && currentStage === 0 ? 1 : 0;
+      const goalButterfly = mode === 'stage' && currentStage === 1 ? 1 : 0;
+      const goalLily = mode === 'stage' && currentStage === 2 ? 1 : 0;
+      const goalMariana = (mode === 'stage' && currentStage === 3) || keepMarianaDuringWarp ? 1 : 0;
+
+      const morphRate = anyWarp > 0.05 ? 0.04 : 0.065;
+      wHeart += (goalHeart - wHeart) * morphRate;
+      wButterfly += (goalButterfly - wButterfly) * morphRate;
+      wLily += (goalLily - wLily) * morphRate;
+      wMariana += (goalMariana - wMariana) * morphRate;
+
+      const targetFov = 55 + anyWarp * 25;
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov += (targetFov - camera.fov) * 0.12;
+        camera.updateProjectionMatrix();
+      }
+
+      const normalCamZ = THREE.MathUtils.lerp(baseCamZ, getMarianaCameraZ(), wMariana);
+      const desiredCamZ = isZoomedIn ? 1.15 : normalCamZ + anyWarp * 1.6;
+      camera.position.z += (desiredCamZ - camera.position.z) * (isZoomedIn ? 0.075 : 0.065);
+
+      const constVisibility = Math.max(0, (wMariana - 0.45) / 0.55) * (1 - anyWarp);
+      constLineMat.opacity = constVisibility * 0.42;
+      constNodeMat.opacity = constVisibility * (0.82 + 0.18 * Math.sin(elapsed * 3.4));
+
+      const maxW = Math.max(wHeart, wButterfly, wLily, wMariana);
+      const transitionBurst = THREE.MathUtils.clamp(Math.max((1 - maxW) * 1.35, anyWarp), 0, 1);
+
+      if (transitionBurst > 0.04) {
+        const ringScale = 1 + (1 - transitionBurst) * 14;
+        pulseRing.scale.set(ringScale, ringScale, 1);
+        pulseRing.rotation.x = Math.PI * 0.35;
+        pulseRing.rotation.y = elapsed * (1.5 + timeWarpPower * 3.0);
+        ringMat.opacity = transitionBurst * 0.36;
+      } else {
+        ringMat.opacity = 0;
+      }
+
+      if (!isDragging && mode !== 'ship_game') {
+        targetRotY += rotVelY;
+        targetRotX = THREE.MathUtils.clamp(targetRotX + rotVelX, -0.85, 0.85);
+        rotVelY *= 0.92;
+        rotVelX *= 0.92;
+
+        targetPosX *= 0.95;
+        targetPosY *= 0.95;
+      }
+
+      const zoomDamp = isZoomedIn ? 0.15 : 1;
+      const warpSpin = travelPower * 0.65 + timeWarpPower * 1.85;
+      const swayAmp = 0.24 * (1 - wMariana * 0.82) * zoomDamp;
+      const autoSway = Math.sin(elapsed * 0.72) * swayAmp + wLily * Math.sin(elapsed * 0.35) * 0.25 * zoomDamp;
+      const butterflyTilt = wButterfly * 0.18 * zoomDamp;
+      const butterflyHoverY = wButterfly * Math.sin(elapsed * 3.1) * 0.08 * zoomDamp;
+
+      mainGroup.rotation.y += (targetRotY * zoomDamp + autoSway + warpSpin - mainGroup.rotation.y) * 0.09;
+      mainGroup.rotation.x += (targetRotX * zoomDamp + butterflyTilt - mainGroup.rotation.x) * 0.09;
+      mainGroup.position.x += (targetPosX * zoomDamp - mainGroup.position.x) * 0.09;
+      mainGroup.position.y += (targetPosY * zoomDamp + butterflyHoverY - mainGroup.position.y) * 0.09;
+
+      const beat = wHeart > 0.5 && elapsed > 2.5 ? 1 + Math.sin(elapsed * 2.8) * 0.025 * wHeart : 1;
+      mainGroup.scale.set(beat, beat, beat);
+
+      // 6. Lógica del minijuego: asteroides + ovnis alienígenas, reinicio al chocar
+      if (mode === 'ship_game') {
+        const moveSpeedRatio = 0.62 * dt;
+        let tiltDeg = 0;
+        if (moveLeftHeld) {
+          shipXRatio = THREE.MathUtils.clamp(shipXRatio - moveSpeedRatio, 0.12, 0.88);
+          tiltDeg = -14;
+        }
+        if (moveRightHeld) {
+          shipXRatio = THREE.MathUtils.clamp(shipXRatio + moveSpeedRatio, 0.12, 0.88);
+          tiltDeg = 14;
+        }
+
+        const shipPxX = shipXRatio * window.innerWidth;
+        const shipPxY = shipYRatio * window.innerHeight;
+        playerShipImg.style.left = `${shipPxX}px`;
+        playerShipImg.style.top = `${shipPxY}px`;
+        playerShipImg.style.transform = `translate(-50%, -50%) rotate(${tiltDeg}deg)`;
+
+        let crashed = false;
+
+        for (const obs of obstacles) {
+          obs.yPx += obs.speedPx * dt;
+
+          if (obs.isAlien) {
+            obs.xRatio = THREE.MathUtils.clamp(
+              obs.xRatio + Math.sin(elapsed * 2.2 + obs.swayPhase) * 0.08 * dt,
+              0.14,
+              0.86
+            );
+            obs.angle = Math.sin(elapsed * 4.5 + obs.swayPhase) * 8;
+          } else {
+            obs.angle += obs.rotSpeed * dt;
+          }
+
+          const obsPxX = obs.xRatio * window.innerWidth;
+          const distPx = Math.hypot(obsPxX - shipPxX, obs.yPx - shipPxY);
+
+          if (distPx < 36) {
+            crashed = true;
+            break;
+          }
+
+          if (obs.yPx > window.innerHeight + 70) {
+            resetObstacle(obs, -75);
+          }
+
+          obs.el.style.left = `${obs.xRatio * window.innerWidth}px`;
+          obs.el.style.top = `${obs.yPx}px`;
+          obs.el.style.transform = `translate(-50%, -50%) rotate(${obs.angle}deg)`;
+        }
+
+        if (crashed) {
+          restartShipGameOnCrash(elapsed);
+        }
+      }
+
+      // 7. Actualización de partículas principales
+      const upperFlap = (Math.sin(elapsed * 6.2) * 0.46 + 0.12) * wButterfly;
+      const lowerFlap = (Math.sin(elapsed * 6.2 - 0.32) * 0.38 + 0.08) * wButterfly;
+
+      const posAttr = geometry.attributes.position;
+      const colAttr = geometry.attributes.color;
+
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        const idx = i * 3;
+
+        let bx = butterflyPositions[idx];
+        let by = butterflyPositions[idx + 1];
+        let bz = butterflyPositions[idx + 2];
+
+        if (wingSideArr[i] !== 0 && wButterfly > 0.01) {
+          const spanFactor = Math.pow(wingSpanArr[i], 0.85);
+          const flap = isUpperWingArr[i] ? upperFlap : lowerFlap;
+          const rotWing = -wingSideArr[i] * flap * spanFactor;
+          const cosW = Math.cos(rotWing);
+          const sinW = Math.sin(rotWing);
+          const nx = bx * cosW - bz * sinW;
+          const nz = bx * sinW + bz * cosW;
+          bx = nx;
+          bz = nz;
+        }
+
+        const lilySway = Math.sin(elapsed * 1.4 + lilyPositions[idx + 1] * 1.5) * 0.025 * wLily;
+        const lx = lilyPositions[idx] + lilySway;
+        const ly = lilyPositions[idx + 1];
+        const lz = lilyPositions[idx + 2];
+
+        const mx = marianaPositions[idx] + Math.sin(elapsed * 1.1 + i * 0.02) * 0.006 * wMariana;
+        const my = marianaPositions[idx + 1] + Math.cos(elapsed * 1.2 + i * 0.02) * 0.006 * wMariana;
+        const mz = marianaPositions[idx + 2];
+
+        const tx =
+          heartPositions[idx] * wHeart +
+          bx * wButterfly +
+          lx * wLily +
+          mx * wMariana;
+        const ty =
+          heartPositions[idx + 1] * wHeart +
+          by * wButterfly +
+          ly * wLily +
+          my * wMariana;
+        const tz =
+          heartPositions[idx + 2] * wHeart +
+          bz * wButterfly +
+          lz * wLily +
+          mz * wMariana;
+
+        const rawProgress = THREE.MathUtils.clamp((elapsed - delays[i]) / 1.9, 0, 1);
+
+        if (rawProgress < 1 && mode === 'stage' && currentStage === 0 && elapsed < 4) {
+          const ease = 1 - Math.pow(1 - rawProgress, 3);
+          const swirlRadius = (1 - ease) * 0.85;
+          const angle = spiralAngles[i] + (1 - ease) * 6.5;
+
+          positions[idx] = THREE.MathUtils.lerp(startPositions[idx], tx, ease) + Math.cos(angle) * swirlRadius;
+          positions[idx + 1] = THREE.MathUtils.lerp(startPositions[idx + 1], ty, ease);
+          positions[idx + 2] = THREE.MathUtils.lerp(startPositions[idx + 2], tz, ease) + Math.sin(angle) * swirlRadius;
+        } else {
+          const tunnelSpread = anyWarp * 2.3;
+          const tunnelDepth = anyWarp * (randomDirs[idx + 2] * 7.5 - 2.2);
+          const swirlAngle = elapsed * (5.2 + timeWarpPower * 5.0) + i * 0.009;
+          const swirlStrength = transitionBurst * 0.55;
+
+          const transOffsetX = randomDirs[idx] * (transitionBurst * 0.45 + tunnelSpread) + Math.cos(swirlAngle) * swirlStrength;
+          const transOffsetY = randomDirs[idx + 1] * (transitionBurst * 0.45 + tunnelSpread) + Math.sin(swirlAngle * 0.85) * swirlStrength;
+          const transOffsetZ = randomDirs[idx + 2] * (transitionBurst * 0.45) + tunnelDepth + Math.sin(swirlAngle) * swirlStrength;
+
+          const shimmerX = Math.sin(elapsed * 2.1 + i * 0.03) * 0.005;
+          const shimmerY = Math.cos(elapsed * 1.9 + i * 0.03) * 0.005;
+
+          const goalX = tx + shimmerX + transOffsetX;
+          const goalY = ty + shimmerY + transOffsetY;
+          const goalZ = tz + transOffsetZ;
+
+          const followSpeed = anyWarp > 0.02 ? 0.085 : 0.14;
+          positions[idx] += (goalX - positions[idx]) * followSpeed;
+          positions[idx + 1] += (goalY - positions[idx + 1]) * followSpeed;
+          positions[idx + 2] += (goalZ - positions[idx + 2]) * followSpeed;
+
+          const activeDetail =
+            heartDetailArr[i] * wHeart +
+            butterflyDetailArr[i] * wButterfly +
+            lilyDetailArr[i] * wLily +
+            marianaDetailArr[i] * wMariana;
+
+          const starTwinkle = wMariana * 0.2 * Math.sin(elapsed * 4.0 + i * 0.31);
+          const pulseSparkle = 0.06 * Math.sin(elapsed * 3.2 + i * 0.17);
+          const energy = THREE.MathUtils.clamp(
+            activeDetail * 0.85 + transitionBurst * 0.82 + pulseSparkle + starTwinkle,
+            0,
+            1
+          );
+
+          const rosyMix = wMariana * isMarianaRosyArr[i] * (1 - anyWarp);
+          const targetR = THREE.MathUtils.lerp(
+            THREE.MathUtils.lerp(baseColors[idx], 0.78, energy),
+            cRosyStar.r,
+            rosyMix
+          );
+          const targetG = THREE.MathUtils.lerp(
+            THREE.MathUtils.lerp(baseColors[idx + 1], 0.97, energy),
+            cRosyStar.g,
+            rosyMix
+          );
+          const targetB = THREE.MathUtils.lerp(
+            THREE.MathUtils.lerp(baseColors[idx + 2], 1.0, energy),
+            cRosyStar.b,
+            rosyMix
+          );
+
+          colors[idx] = targetR;
+          colors[idx + 1] = targetG;
+          colors[idx + 2] = targetB;
+        }
+      }
+
+      posAttr.needsUpdate = true;
+      colAttr.needsUpdate = true;
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
